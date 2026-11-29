@@ -774,23 +774,28 @@ def self_test() -> int:
             audio.setframerate(rate)
             audio.writeframes(samples.tobytes())
         app = QApplication.instance() or QApplication([])
+        print("SELF_TEST_STAGE: qt", flush=True)
         app.setOrganizationName("Yinjie-delivery-test")
         app.setApplicationName(APP_NAME)
         QSettings.setDefaultFormat(QSettings.Format.IniFormat)
         QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope, str(root))
         window = MainWindow()
+        print("SELF_TEST_STAGE: ui", flush=True)
         window.add_paths([str(source)])
         if window.table.rowCount() != 1:
-            print("SELF_TEST_FAIL: queue")
+            print("SELF_TEST_FAIL: queue", flush=True)
             return 1
+        print("SELF_TEST_STAGE: probe", flush=True)
+        info = probe_audio(source)
+        print("SELF_TEST_STAGE: convert", flush=True)
         result = run_conversion(
-            probe_audio(source), ConversionSettings(12, root / "output", engine_path())
+            info, ConversionSettings(12, root / "output", engine_path())
         )
         if not result.output.is_file() or abs(result.duration - 1.0) > 0.001:
-            print("SELF_TEST_FAIL: conversion")
+            print("SELF_TEST_FAIL: conversion", flush=True)
             return 1
         window.close()
-        print(f"SELF_TEST_OK: {result.output.name}")
+        print(f"SELF_TEST_OK: {result.output.name}", flush=True)
     return 0
 
 
