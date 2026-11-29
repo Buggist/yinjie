@@ -1,0 +1,55 @@
+# Python / build
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Generated binaries and local toolchains
+/build/
+/dist/
+/release/
+/tools/ffmpeg.exe
+/tools/InnoSetup/
+/tools/innosetup-*.exe
+*.spec.toc
+*.manifest
+
+# User audio and exported files
+*.wav
+*.wave
+*.mp3
+*.flac
+*.m4a
+*.aac
+*.ogg
+*.oga
+*.opus
+*.wma
+*.aiff
+*.aif
+
+# Editors / operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Logs and local caches
+*.log
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.cache/
+
+# Signing material and secrets
+*.pfx
+*.p12
+*.pem
+*.key
+secrets.json
+credentials.json

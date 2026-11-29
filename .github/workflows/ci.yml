@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install development dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Download and verify FFmpeg
+        run: powershell -ExecutionPolicy Bypass -File tools\prepare_ffmpeg.ps1
+
+      - name: Run tests
+        run: python -X utf8 -m unittest discover -s tests -v
+
+      - name: Build portable package
+        run: powershell -ExecutionPolicy Bypass -File tools\build.ps1 -SkipInstaller -SkipTests
+
+      - name: Verify packaged files
+        shell: pwsh
+        run: |
+          $required = @(
+            "dist\音阶-portable\音阶.exe",
+            "dist\音阶-portable\_internal\tools\ffmpeg.exe",
+            "dist\音阶-portable\LICENSE",
+            "dist\音阶-portable\SOURCE.md",
+            "dist\音阶-portable\THIRD_PARTY_NOTICES.txt",
+            "dist\音阶-portable\licenses\FFmpeg-GPL-3.0.txt",
+            "dist\音阶-portable\licenses\Qt-LGPL-3.0.txt"
+          )
+          foreach ($path in $required) {
+            if (-not (Test-Path $path)) { throw "Missing packaged file: $path" }
+          }
+
+      - name: Upload portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: yinjie-windows-portable
+          path: dist/音阶-1.0.0-免安装版.zip
+          if-no-files-found: error
+          retention-days: 14

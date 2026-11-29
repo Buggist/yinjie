@@ -1,0 +1,60 @@
+name: Bug report / 问题报告
+description: Report a reproducible problem with Yinjie
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请勿上传私人音乐、账号信息或访问令牌。尽量使用合成音频描述问题。
+        Do not include private audio, credentials or access tokens.
+  - type: input
+    id: version
+    attributes:
+      label: Yinjie version / 版本
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version / Windows 版本
+      placeholder: "Windows 11 23H2 x64"
+    validations:
+      required: true
+  - type: textarea
+    id: format
+    attributes:
+      label: Audio format and properties / 音频格式与属性
+      description: WAV/MP3/etc., sample rate, channels, approximate duration.
+      placeholder: "WAV, 44.1 kHz, stereo, 3 minutes"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 复现步骤
+      placeholder: |
+        1. Add...
+        2. Set...
+        3. Click...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior / 预期行为
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior / 实际行为
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error message or logs / 错误信息或日志
+      description: Remove personal paths and file names before posting.
+      render: text

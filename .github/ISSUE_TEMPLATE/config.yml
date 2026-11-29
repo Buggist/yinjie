@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Private security email / 私下报告安全问题
+    url: mailto:poropie@foxmail.com
+    about: Email the maintainer privately about security vulnerabilities.
+  - name: Security reporting guide / 安全报告指南
+    url: https://docs.github.com/en/security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities
+    about: Please report vulnerabilities privately, not in a public issue.

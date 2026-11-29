@@ -1,0 +1,46 @@
+音阶 1.0.0 — 第三方组件说明 / Third-Party Notices
+
+Copyright (c) 2026 Zihe Liu. Author: https://github.com/buggist
+音阶自身的 Python 源码、文档和原创图标采用 MIT License，见 LICENSE。
+下列第三方组件保留各自的许可证，不受项目 MIT 许可证覆盖。
+
+FFmpeg（含 Rubber Band 音频滤镜）
+  来源：https://ffmpeg.org/ 、https://github.com/FFmpeg/FFmpeg
+  Windows 构建：https://www.gyan.dev/ffmpeg/builds/
+  许可证：GNU GPL v3。FFmpeg 作为独立程序随应用分发。
+  对应源码：https://ffmpeg.org/releases/ffmpeg-8.0.1.tar.xz
+  Rubber Band：https://breakfastquay.com/rubberband/
+  本工具通过命令行调用 FFmpeg，不修改 FFmpeg 本身。
+  构建产物 SHA-256 记录在发布说明和 SOURCE.md 中。
+
+Qt / PySide6
+  来源：https://www.qt.io/qt-for-python 、https://code.qt.io/
+  版本：6.10.3
+  许可证：LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only。
+  本项目选择 LGPL-3.0-only。Qt 以动态链接 DLL 形式分发，未修改 Qt 库。
+  Qt 对应源码：https://download.qt.io/official_releases/qt/6.10/6.10.3/single/
+  PySide6 源码：https://code.qt.io/cgit/pyside/pyside-setup.git/
+  相关许可证全文见 licenses 目录。
+
+PyInstaller
+  来源：https://pyinstaller.org/
+  版本：6.16.0
+  许可证：GPL-2.0-or-later with Bootloader Exception。
+  PyInstaller bootloader 随冻结程序启动；Exception 明确允许构建和分发非 GPL 应用。
+  仅用于构建。许可证全文见 licenses/PyInstaller.txt。
+
+CPython
+  来源：https://www.python.org/
+  版本：3.12.4
+  许可证：Python Software Foundation License。
+  作为冻结应用的运行时嵌入。
+
+界面图标为本项目原创，使用 Pillow 生成。
+音频文件始终由用户提供；本项目不附带音乐内容。
+用户输入、转换结果和设置文件不会因使用本工具而自动获得 GPL 许可证。
+
+English summary
+The original Yinjie application is MIT-licensed. FFmpeg/Rubber Band is distributed
+as a separate GPLv3 program; Qt is dynamically linked under LGPL-3.0-only; the
+PyInstaller bootloader carries its Bootloader Exception. Full license texts are
+in licenses/. No music files are included in this project.

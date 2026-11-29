@@ -1,0 +1,82 @@
+name: Build release assets
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_ready:
+        description: "FFmpeg corresponding-source bundle is ready for public binary release"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install development dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Download and verify FFmpeg
+        run: powershell -ExecutionPolicy Bypass -File tools\prepare_ffmpeg.ps1
+
+      - name: Install pinned Inno Setup compiler
+        env:
+          INNO_URL: https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe
+          INNO_SHA256: 8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP "innosetup-7.1.1-x64.exe"
+          Invoke-WebRequest -Uri $env:INNO_URL -OutFile $installer
+          $actual = (Get-FileHash -Algorithm SHA256 -Path $installer).Hash.ToLowerInvariant()
+          if ($actual -ne $env:INNO_SHA256) { throw "Inno Setup checksum mismatch" }
+          $destination = Join-Path (Get-Location) "tools\InnoSetup"
+          Start-Process -FilePath $installer -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=$destination" -Wait
+
+      - name: Run tests
+        run: python -X utf8 -m unittest discover -s tests -v
+
+      - name: Build installer and portable package
+        run: powershell -ExecutionPolicy Bypass -File tools\build.ps1 -SkipTests
+
+      - name: Create source archive and checksums
+        run: |
+          git archive --format=zip --output=dist/yinjie-1.0.0-source.zip HEAD
+          $assets = @(
+            "dist\音阶-1.0.0-安装版.exe",
+            "dist\音阶-1.0.0-免安装版.zip",
+            "dist\yinjie-1.0.0-source.zip"
+          )
+          Get-FileHash -Algorithm SHA256 -Path $assets | ForEach-Object {
+            "$($_.Hash.ToLowerInvariant())  $([System.IO.Path]::GetFileName($_.Path))"
+          } | Set-Content -Encoding ascii "dist\SHA256SUMS.txt"
+          $ready = "${{ inputs.source_ready }}"
+          @(
+            "Yinjie 1.0.0 release assets",
+            "Source bundle ready confirmed: $ready",
+            "Read SOURCE.md before publishing Windows binaries.",
+            "FFmpeg corresponding source must accompany any public binary release."
+          ) | Set-Content -Encoding utf8 "dist\RELEASE-NOTES.txt"
+
+      - name: Upload release assets for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: yinjie-release-assets
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30

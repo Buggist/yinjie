@@ -1,0 +1,18 @@
+* text=auto
+
+*.py text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.spec text eol=lf
+*.iss text eol=lf
+*.svg text eol=lf
+*.ps1 text eol=crlf
+
+*.png binary
+*.ico binary
+
+# Preserve upstream license texts verbatim, including historical whitespace.
+licenses/** -whitespace

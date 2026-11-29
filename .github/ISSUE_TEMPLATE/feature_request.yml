@@ -1,0 +1,39 @@
+name: Feature request / 功能建议
+description: Suggest a focused improvement for Yinjie
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        建议先说明使用场景和期望结果，不必先写实现细节。
+        Please describe the use case before proposing an implementation.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case / 问题或使用场景
+      placeholder: What are you trying to accomplish?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior / 建议行为
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered / 考虑过的替代方案
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Area / 范围
+      options:
+        - Audio processing / 音频处理
+        - Queue or drag-and-drop / 队列或拖放
+        - User interface / 界面
+        - Formats or metadata / 格式或元数据
+        - Build or packaging / 构建或打包
+        - Documentation / 文档
+        - Other / 其他
