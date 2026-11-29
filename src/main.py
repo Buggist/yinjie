@@ -761,6 +761,7 @@ def self_test() -> int:
     from audio_engine import ConversionSettings, probe_audio, run_conversion
 
     with tempfile.TemporaryDirectory(prefix="yinjie-delivery-") as temporary:
+        print("SELF_TEST_STAGE: python", flush=True)
         root = Path(temporary)
         source = root / "tone.wav"
         rate = 44100
