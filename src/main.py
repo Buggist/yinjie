@@ -760,6 +760,12 @@ def self_test() -> int:
     import wave
     from audio_engine import ConversionSettings, probe_audio, run_conversion
 
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
     with tempfile.TemporaryDirectory(prefix="yinjie-delivery-") as temporary:
         print("SELF_TEST_STAGE: python", flush=True)
         root = Path(temporary)

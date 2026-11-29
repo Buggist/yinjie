@@ -24,6 +24,7 @@ def verify(executable: Path) -> None:
         "LOCALAPPDATA": os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local")),
         "COMSPEC": os.environ.get("COMSPEC", r"C:\Windows\System32\cmd.exe"),
         "PATHEXT": os.environ.get("PATHEXT", ".COM;.EXE;.BAT;.CMD"),
+        "PYTHONIOENCODING": "utf-8",
         "QT_QPA_PLATFORM": "offscreen",
     }
     print(f"VERIFY_START {executable}", flush=True)
