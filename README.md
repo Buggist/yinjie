@@ -116,6 +116,10 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1 -SkipInstaller
 变量，把 FFmpeg 临时放到 `音阶.exe` 旁边，再以离屏方式运行冻结程序自检，最后删除它并
 确认打包目录里没有任何 `ffmpeg.exe`。
 
+发布之后用 `python -X utf8 tools\check_published_release.py` 复验线上产物：它下载 Release
+附件、逐个核对 `SHA256SUMS.txt`、确认免安装包里不含 `ffmpeg.exe`，并分别在没有 FFmpeg 和
+把 FFmpeg 放到程序同目录两种情况下跑一遍冻结自检。
+
 推送 `v*` 标签会触发 `release.yml`：在 Windows runner 上重新构建，并把安装版、免安装版、
 源码包和校验值发布到该 Release 的附件里。
 
