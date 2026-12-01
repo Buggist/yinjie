@@ -48,7 +48,6 @@ jobs:
         run: |
           $required = @(
             "dist\音阶-portable\音阶.exe",
-            "dist\音阶-portable\_internal\tools\ffmpeg.exe",
             "dist\音阶-portable\LICENSE",
             "dist\音阶-portable\SOURCE.md",
             "dist\音阶-portable\THIRD_PARTY_NOTICES.txt",
@@ -58,11 +57,13 @@ jobs:
           foreach ($path in $required) {
             if (-not (Test-Path $path)) { throw "Missing packaged file: $path" }
           }
+          $leaked = @(Get-ChildItem -Path "dist\音阶-portable" -Recurse -Filter "ffmpeg.exe")
+          if ($leaked.Count -gt 0) { throw "FFmpeg must not be packaged: $($leaked.FullName -join ', ')" }
 
       - name: Upload portable artifact
         uses: actions/upload-artifact@v7
         with:
           name: yinjie-windows-portable
-          path: dist/音阶-1.0.0-免安装版.zip
+          path: dist/音阶-1.1.0-免安装版.zip
           if-no-files-found: error
           retention-days: 14

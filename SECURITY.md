@@ -24,8 +24,10 @@ There is no guaranteed response time; this is a community-maintained project.
 ## Security model
 
 Yinjie is a local desktop application. It does not provide a network service and
-does not upload files. Audio is passed to a bundled FFmpeg subprocess, so hostile
-or malformed media may expose bugs in FFmpeg or its codec libraries.
+does not upload files. Audio is passed to an FFmpeg subprocess chosen by the user,
+so hostile or malformed media may expose bugs in FFmpeg or its codec libraries.
+Yinjie verifies that the located FFmpeg exposes the `rubberband` filter before
+using it, but it cannot certify the build itself.
 
 Recommended precautions:
 

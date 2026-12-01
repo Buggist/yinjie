@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -16,6 +17,28 @@ SUPPORTED_EXTENSIONS = {
 }
 INPUT_FILTER = "音频文件 (*.wav *.mp3 *.flac *.m4a *.aac *.ogg *.opus *.wma *.aiff *.aif);;所有文件 (*.*)"
 
+# The app ships no engine: FFmpeg is GPLv3 and would require us to publish its complete
+# corresponding source. rubberband is not in every FFmpeg build, so a found binary is
+# only accepted after the filter is confirmed present.
+ENGINE_ENV_VAR = "YINJIE_FFMPEG"
+PITCH_FILTER = "rubberband"
+ENGINE_DOWNLOAD_PAGE = "https://www.gyan.dev/ffmpeg/builds/"
+ENGINE_REQUIRED_HINT = (
+    "音阶需要带 rubberband 滤镜的 FFmpeg，不是每个构建都编入了它。\n"
+    f"推荐 {ENGINE_DOWNLOAD_PAGE} 的 ffmpeg-release-essentials.zip，本项目按该构建验证过。\n"
+    "解压后把 bin\\ffmpeg.exe 放到音阶.exe 同一个文件夹，"
+    "或点击音阶右上角的“处理引擎”按钮选择它的位置。"
+)
+
+
+class EngineError(ValueError):
+    """No usable FFmpeg executable was found, or the found one lacks pitch shifting."""
+
+    def __init__(self, message: str, guidance: str):
+        super().__init__(f"{message}\n{guidance}")
+        self.message = message
+        self.guidance = guidance
+
 
 @dataclass(frozen=True)
 class AudioInfo:
@@ -24,6 +47,14 @@ class AudioInfo:
     sample_rate: int
     channels: int
     format_name: str
+
+
+@dataclass(frozen=True)
+class EngineInfo:
+    path: Path
+    version: str
+    usable: bool
+    detail: str
 
 
 @dataclass(frozen=True)
@@ -81,9 +112,129 @@ def file_size_text(size: int) -> str:
     return f"{value:.1f} GB"
 
 
-def default_engine_path() -> Path:
-    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
-    return base / "tools" / "ffmpeg.exe"
+def app_directory() -> Path:
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent.parent
+
+
+def engine_name() -> str:
+    return "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
+
+
+def engine_candidates(configured: str | Path | None = None) -> list[Path]:
+    """Candidate FFmpeg locations, most specific first."""
+    found: dict[str, Path] = {}
+
+    def add(path: str | Path | None) -> None:
+        if not path:
+            return
+        try:
+            candidate = Path(path).expanduser()
+        except (OSError, ValueError):
+            return
+        if candidate.name:
+            found.setdefault(os.path.normcase(str(candidate)), candidate)
+
+    add(configured)
+    add(os.environ.get(ENGINE_ENV_VAR))
+    base = app_directory()
+    add(base / engine_name())
+    add(base / "tools" / engine_name())
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        add(Path(meipass) / "tools" / engine_name())
+    add(shutil.which("ffmpeg"))
+    return list(found.values())
+
+
+def _has_pitch_filter(path: Path) -> bool:
+    try:
+        run = subprocess.run(
+            [str(path), "-hide_banner", "-filters"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            text=True, encoding="utf-8", errors="replace", timeout=20,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    for line in run.stdout.splitlines():
+        parts = line.split()
+        if len(parts) >= 3 and parts[1] == PITCH_FILTER and "->" in parts[2]:
+            return True
+    return False
+
+
+def _probe_engine(path: Path) -> EngineInfo:
+    try:
+        run = subprocess.run(
+            [str(path), "-hide_banner", "-version"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, encoding="utf-8", errors="replace", timeout=20,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return EngineInfo(path, "", False, f"无法运行该程序（{exc.__class__.__name__}）")
+    lines = (run.stdout or "").splitlines()
+    if run.returncode != 0 or not lines:
+        return EngineInfo(path, "", False, "这个文件不是可正常启动的 FFmpeg")
+    match = re.match(r"ffmpeg version\s+([0-9][0-9.]*)", lines[0])
+    version = match.group(1) if match else " ".join(lines[0].split()[:3])[:40] or "未知"
+    if not _has_pitch_filter(path):
+        return EngineInfo(path, version, False, f"这个 FFmpeg 编译时没有带上 {PITCH_FILTER} 滤镜")
+    return EngineInfo(path, version, True, f"FFmpeg {version}，支持 {PITCH_FILTER} 升降调")
+
+
+_capability_cache: dict[tuple[str, int, int], EngineInfo] = {}
+
+
+def engine_info(path: str | Path) -> EngineInfo:
+    """Describe one FFmpeg executable. Results are cached per file version."""
+    candidate = Path(path)
+    try:
+        stat = candidate.stat()
+    except OSError:
+        return EngineInfo(candidate, "", False, "文件不存在")
+    key = (os.path.normcase(str(candidate.resolve())), stat.st_mtime_ns, stat.st_size)
+    cached = _capability_cache.get(key)
+    if cached is not None:
+        return cached
+    info = _probe_engine(candidate)
+    _capability_cache[key] = info
+    return info
+
+
+def find_engine(configured: str | Path | None = None) -> EngineInfo | None:
+    """First usable FFmpeg in the search order, or None when there is none."""
+    for candidate in engine_candidates(configured):
+        if not candidate.is_file():
+            continue
+        info = engine_info(candidate)
+        if info.usable:
+            return info
+    return None
+
+
+def engine_error(configured: str | Path | None = None) -> EngineError:
+    rejected = []
+    searched = engine_candidates(configured)
+    for candidate in searched:
+        if candidate.is_file():
+            info = engine_info(candidate)
+            if not info.usable:
+                rejected.append(f"{candidate}：{info.detail}")
+    if rejected:
+        message = "找到的 FFmpeg 不能用于升降调。\n" + "\n".join(rejected)
+    else:
+        message = "没有在本机找到 FFmpeg。\n已查找：\n" + "\n".join(str(path) for path in searched)
+    return EngineError(message, ENGINE_REQUIRED_HINT)
+
+
+def require_engine(configured: str | Path | None = None) -> EngineInfo:
+    info = find_engine(configured)
+    if info is None:
+        raise engine_error(configured)
+    return info
 
 
 def decoded_duration(path: Path, engine: Path) -> float:
@@ -139,7 +290,7 @@ def probe_audio(path: str | Path, engine: Path | None = None) -> AudioInfo:
         raise ValueError("不支持的音频格式")
     if not source.is_file():
         raise FileNotFoundError(source)
-    engine = engine or default_engine_path()
+    engine = engine or require_engine().path
     try:
         process = subprocess.run(
             [str(engine), "-hide_banner", "-nostdin", "-i", str(source)],

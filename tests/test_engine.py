@@ -11,10 +11,12 @@ import tempfile
 import unittest
 import wave
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+import audio_engine
 from audio_engine import (
     ConversionSettings, available_output_path, build_ffmpeg_command,
     collect_audio_paths, parse_channel_count, parse_duration, pitch_ratio,
@@ -194,6 +196,73 @@ class EngineTests(unittest.TestCase):
         again = available_output_path(self.base, Path("song.wav"), -2)
         self.assertNotEqual(target, again)
         self.assertEqual(target.read_bytes(), b"existing")
+
+
+class EngineDiscoveryTests(unittest.TestCase):
+    """FFmpeg is no longer bundled, so discovery and capability checks carry the whole load."""
+
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory(prefix="yinjie-engine-")
+        self.addCleanup(self.temp.cleanup)
+        self.directory = Path(self.temp.name)
+        audio_engine._capability_cache.clear()
+
+    def fake_app(self, directory: Path):
+        return patch.object(audio_engine, "app_directory", return_value=directory)
+
+    def test_configured_path_wins_over_other_candidates(self) -> None:
+        other = self.directory / "other"
+        other.mkdir()
+        shutil.copy2(ENGINE, other / "ffmpeg.exe")
+        with patch.dict(os.environ, {}, clear=True), self.fake_app(self.directory):
+            candidates = audio_engine.engine_candidates(other / "ffmpeg.exe")
+        self.assertEqual(candidates[0], other / "ffmpeg.exe")
+
+    def test_environment_variable_and_program_directory_are_searched(self) -> None:
+        env_copy = self.directory / "env-ffmpeg.exe"
+        shutil.copy2(ENGINE, env_copy)
+        with patch.dict(os.environ, {"YINJIE_FFMPEG": str(env_copy)}), self.fake_app(self.directory):
+            candidates = audio_engine.engine_candidates()
+        self.assertEqual(candidates[0], env_copy)
+        self.assertIn(self.directory / "ffmpeg.exe", candidates)
+
+    def test_engine_next_to_the_app_is_found(self) -> None:
+        shutil.copy2(ENGINE, self.directory / "ffmpeg.exe")
+        with patch.dict(os.environ, {}, clear=True), self.fake_app(self.directory), \
+                patch("audio_engine.shutil.which", return_value=None):
+            info = audio_engine.find_engine()
+        self.assertIsNotNone(info)
+        self.assertEqual(info.path, self.directory / "ffmpeg.exe")
+        self.assertTrue(info.usable)
+
+    def test_a_real_binary_without_the_pitch_filter_is_rejected(self) -> None:
+        shutil.copy2(ENGINE, self.directory / "ffmpeg.exe")
+        with patch.dict(os.environ, {}, clear=True), self.fake_app(self.directory), \
+                patch("audio_engine._has_pitch_filter", return_value=False), \
+                patch("audio_engine.shutil.which", return_value=None):
+            info = audio_engine.find_engine()
+        self.assertIsNone(info)
+
+    def test_an_unrelated_executable_is_not_reported_as_usable(self) -> None:
+        info = audio_engine.engine_info(Path(sys.executable))
+        self.assertFalse(info.usable)
+        self.assertTrue(info.detail)
+
+    def test_missing_file_is_reported_without_running_it(self) -> None:
+        info = audio_engine.engine_info(self.directory / "not-here.exe")
+        self.assertFalse(info.usable)
+        self.assertEqual(info.detail, "文件不存在")
+
+    def test_require_engine_explains_how_to_install_ffmpeg(self) -> None:
+        broken = self.directory / "ffmpeg.exe"
+        shutil.copy2(ENGINE, broken)
+        with patch.dict(os.environ, {}, clear=True), self.fake_app(self.directory), \
+                patch("audio_engine._has_pitch_filter", return_value=False), \
+                patch("audio_engine.shutil.which", return_value=None):
+            with self.assertRaises(audio_engine.EngineError) as caught:
+                audio_engine.require_engine()
+        self.assertIn("rubberband", caught.exception.message)
+        self.assertIn("gyan.dev", caught.exception.guidance)
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,7 +29,6 @@ class InterfaceTests(unittest.TestCase):
         self.window = MainWindow()
         self.window.settings = _MemorySettings()
         # Unit tests must never block on modal dialogs; inspect window state instead.
-        from unittest.mock import patch
         patcher = patch("main.QMessageBox.information", return_value=None)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -62,6 +62,17 @@ class InterfaceTests(unittest.TestCase):
         self.window.set_semitones(-99)
         self.assertEqual(self.window.semitones, -12)
         self.assertEqual(self.window.slider.singleStep(), 1)
+
+    def test_missing_engine_prompts_for_ffmpeg_instead_of_failing(self) -> None:
+        source = self.make_audio("one.wav")
+        with patch("main.find_engine", return_value=None), \
+                patch("main.QMessageBox.warning", return_value=None) as warning:
+            self.assertIsNone(self.window.refresh_engine(None))
+            self.assertIn("未找到处理引擎", self.window.engine_button.text())
+            self.assertEqual(self.window.engine_button.property("missing"), True)
+            self.window.add_paths([str(source)])
+        self.assertTrue(warning.called)
+        self.assertEqual(self.window.table.rowCount(), 0)
 
     def test_drop_accepts_multiple_files(self) -> None:
         one = self.make_audio("one.wav")

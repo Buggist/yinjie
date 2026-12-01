@@ -22,48 +22,41 @@ Do not add user audio, `dist/`, local FFmpeg binaries or `tools/InnoSetup/` to G
 
 ## Runtime components
 
-| Component | Version | License | Source |
-|---|---:|---|---|
-| Python | 3.12.4 | PSF License | https://www.python.org/downloads/release/python-3124/ |
-| PySide6 / Qt | 6.10.3 | LGPL-3.0-only | https://code.qt.io/cgit/pyside/pyside-setup.git/ and https://download.qt.io/official_releases/qt/6.10/6.10.3/single/ |
-| FFmpeg | 8.0.1 | GPL-3.0-only | https://ffmpeg.org/releases/ffmpeg-8.0.1.tar.xz |
-| Rubber Band | Bundled in FFmpeg build | GPL-2.0-or-later | https://breakfastquay.com/rubberband/ |
-| PyInstaller | 6.16.0 | GPL-2.0-or-later with Bootloader Exception | https://github.com/pyinstaller/pyinstaller |
+| Component | Version | License | Shipped in the package | Source |
+|---|---:|---|---|---|
+| Python | 3.12.4 | PSF License | Yes (frozen runtime) | https://www.python.org/downloads/release/python-3124/ |
+| PySide6 / Qt | 6.10.3 | LGPL-3.0-only | Yes (dynamic DLLs) | https://code.qt.io/cgit/pyside/pyside-setup.git/ and https://download.qt.io/official_releases/qt/6.10/6.10.3/single/ |
+| PyInstaller | 6.16.0 | GPL-2.0-or-later with Bootloader Exception | Yes (bootloader) | https://github.com/pyinstaller/pyinstaller |
+| FFmpeg | 8.0.1 tested | GPL-3.0-only | **No** | https://ffmpeg.org/releases/ffmpeg-8.0.1.tar.xz |
+| Rubber Band | Bundled in FFmpeg build | GPL-2.0-or-later | **No** | https://breakfastquay.com/rubberband/ |
 
 Exact dependency pins are in `requirements.txt` and `requirements-dev.txt`.
-The Windows FFmpeg archive URL and SHA-256 are in `tools/prepare_ffmpeg.ps1`.
-The extracted FFmpeg 8.0.1 executable used for the 1.0.0 build has SHA-256
+
+## FFmpeg is an external engine
+
+Since 1.1.0 the installer and the portable archive contain no `ffmpeg.exe`. Yinjie
+locates an FFmpeg the user already has, or downloads it themselves, and refuses any
+build that was not compiled with the `rubberband` filter (see
+`engine_candidates()` and `_has_pitch_filter()` in `src/audio_engine.py`).
+
+This removes the GPLv3 Complete Corresponding Source obligation from Yinjie's own
+release: the project neither distributes nor copies any FFmpeg binary.
+
+Search order, first usable match wins:
+
+1. the path chosen in the interface (stored in `QSettings`);
+2. the `YINJIE_FFMPEG` environment variable;
+3. `ffmpeg.exe` next to `音阶.exe`;
+4. `tools/ffmpeg.exe` next to `音阶.exe` and inside `_internal/tools/`;
+5. `ffmpeg` on `PATH`.
+
+`tools/prepare_ffmpeg.ps1` downloads FFmpeg 8.0.1 essentials **for development only**
+(tests, and the packaged self-test that drops the binary next to the frozen EXE).
+Its archive URL and SHA-256 are pinned there; the extracted executable used for
+testing has SHA-256
 `5af82a0d4fe2b9eae211b967332ea97edfc51c6b328ca35b827e73eac560dc0d`.
-
-## FFmpeg binary releases
-
-FFmpeg is an independent executable invoked by Yinjie. Its GPL obligations still
-apply when the executable is redistributed.
-
-The upstream FFmpeg tarball alone is **not necessarily the complete Corresponding
-Source for a third-party static Windows build**. Such a build can also include
-Rubber Band, codecs, libraries, patches, configure flags and toolchain-specific
-build scripts.
-
-Before attaching Windows binaries to a public release, the maintainer must do one
-of the following:
-
-1. Obtain and publish the complete matching source/build bundle from the FFmpeg
-   builder; or
-2. Build FFmpeg from source with recorded scripts and publish that exact source
-   bundle alongside the binary; or
-3. Do not redistribute the FFmpeg executable.
-
-Until one of these is complete, publish the Yinjie source repository and source
-archive only. Do not describe upstream homepages as a complete source bundle.
-
-For every published FFmpeg binary, record:
-
-- exact FFmpeg and dependency versions;
-- binary SHA-256;
-- source archive name and SHA-256;
-- configure flags, patches and build scripts;
-- a source location available to any third party.
+`tools/build.ps1` and CI both fail the build if any `ffmpeg.exe` survives inside the
+packaged tree.
 
 ## Qt / LGPL distribution
 

@@ -2,9 +2,10 @@
 from pathlib import Path
 
 root = Path(SPECPATH)
+# FFmpeg is deliberately not packaged: redistributing it would require publishing its
+# complete corresponding source. Users install it themselves and the app locates it.
 datas = [
     (str(root / "assets"), "assets"),
-    (str(root / "tools" / "ffmpeg.exe"), "tools"),
 ]
 
 a = Analysis(

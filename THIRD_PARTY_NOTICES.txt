@@ -1,17 +1,20 @@
-音阶 1.0.0 — 第三方组件说明 / Third-Party Notices
+音阶 1.1.0 — 第三方组件说明 / Third-Party Notices
 
 Copyright (c) 2026 Zihe Liu. Author: https://github.com/buggist
 音阶自身的 Python 源码、文档和原创图标采用 MIT License，见 LICENSE。
 下列第三方组件保留各自的许可证，不受项目 MIT 许可证覆盖。
 
-FFmpeg（含 Rubber Band 音频滤镜）
+FFmpeg（含 Rubber Band 音频滤镜）— 不由本项目分发
   来源：https://ffmpeg.org/ 、https://github.com/FFmpeg/FFmpeg
   Windows 构建：https://www.gyan.dev/ffmpeg/builds/
-  许可证：GNU GPL v3。FFmpeg 作为独立程序随应用分发。
-  对应源码：https://ffmpeg.org/releases/ffmpeg-8.0.1.tar.xz
+  许可证：GNU GPL v3。
+  音阶通过命令行调用用户自行安装的 FFmpeg，安装包与免安装包里都不含
+  ffmpeg.exe，因此本项目不分发任何 FFmpeg 二进制或对应源码。
+  licenses/FFmpeg-GPL-3.0.txt 只是给使用者参考的许可证全文。
+  开发机上 tools/prepare_ffmpeg.ps1 下载的 FFmpeg 只用于跑测试和成品自检，
+  构建脚本会校验发布包内确实没有 ffmpeg.exe。
   Rubber Band：https://breakfastquay.com/rubberband/
-  本工具通过命令行调用 FFmpeg，不修改 FFmpeg 本身。
-  构建产物 SHA-256 记录在发布说明和 SOURCE.md 中。
+  本工具不修改 FFmpeg 本身，只要求其编译时带有 rubberband 滤镜。
 
 Qt / PySide6
   来源：https://www.qt.io/qt-for-python 、https://code.qt.io/
@@ -40,7 +43,9 @@ CPython
 用户输入、转换结果和设置文件不会因使用本工具而自动获得 GPL 许可证。
 
 English summary
-The original Yinjie application is MIT-licensed. FFmpeg/Rubber Band is distributed
-as a separate GPLv3 program; Qt is dynamically linked under LGPL-3.0-only; the
-PyInstaller bootloader carries its Bootloader Exception. Full license texts are
-in licenses/. No music files are included in this project.
+The original Yinjie application is MIT-licensed. FFmpeg/Rubber Band is NOT
+redistributed by this project: the app invokes an FFmpeg build the user installs
+or selects, so no GPL corresponding-source obligation is created. Qt is
+dynamically linked under LGPL-3.0-only; the PyInstaller bootloader carries its
+Bootloader Exception. Full license texts are in licenses/. No music files are
+included in this project.

@@ -16,21 +16,17 @@ from PySide6.QtWidgets import (
 )
 
 from audio_engine import (
-    APP_NAME, INPUT_FILTER, AudioInfo, ConversionSettings, collect_audio_paths,
-    file_size_text, format_duration, probe_audio, run_conversion, semitone_label,
+    APP_NAME, ENGINE_REQUIRED_HINT, INPUT_FILTER, AudioInfo, ConversionSettings,
+    EngineInfo, collect_audio_paths, engine_info, file_size_text, find_engine,
+    format_duration, probe_audio, require_engine, run_conversion, semitone_label,
 )
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 
 def resource_path(name: str) -> Path:
     base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
     return base / "assets" / name
-
-
-def engine_path() -> Path:
-    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
-    return base / "tools" / "ffmpeg.exe"
 
 
 @dataclass
@@ -159,6 +155,7 @@ class MainWindow(QMainWindow):
         self.thread: QThread | None = None
         self.running = False
         self.settings = QSettings("Yinjie", "MusicPitchShifter")
+        self.engine: EngineInfo | None = None
         self.saved_semitones = self.clamp_pitch(int(self.settings.value("semitones", 0)))
         self.setup_ui()
         self.set_semitones(self.saved_semitones)
@@ -166,8 +163,57 @@ class MainWindow(QMainWindow):
         if saved_output and Path(saved_output).is_dir():
             self.output_edit.setText(saved_output)
             self.custom_output_radio.setChecked(True)
+        self.refresh_engine(self.settings.value("engine_path", "", str) or None)
         self.update_ui_state()
         self.statusBar().showMessage("就绪 · 音频在本机处理，不会上传")
+
+    def refresh_engine(self, configured: str | None) -> EngineInfo | None:
+        self.engine = find_engine(configured)
+        if self.engine:
+            self.engine_button.setText(f"处理引擎 FFmpeg {self.engine.version}")
+            self.engine_button.setToolTip(
+                f"{self.engine.path}\n\n把 ffmpeg.exe 放在音阶.exe 同一个文件夹，或点此选择它的位置。"
+            )
+        else:
+            self.engine_button.setText("未找到处理引擎 · 点击设置")
+            self.engine_button.setToolTip(ENGINE_REQUIRED_HINT)
+        self.engine_button.setProperty("missing", self.engine is None)
+        self.engine_button.style().unpolish(self.engine_button)
+        self.engine_button.style().polish(self.engine_button)
+        self.update_ui_state()
+        return self.engine
+
+    def ensure_engine(self) -> Path | None:
+        """Return a usable FFmpeg, prompting for its location when none was found."""
+        if self.engine:
+            return self.engine.path
+        info = self.refresh_engine(self.settings.value("engine_path", "", str) or None)
+        if info:
+            return info.path
+        answer = QMessageBox.warning(
+            self, "缺少音频处理引擎",
+            f"{ENGINE_REQUIRED_HINT}\n\n现在就选择一个 ffmpeg.exe 吗？",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes,
+        )
+        if answer == QMessageBox.StandardButton.Yes:
+            self.choose_engine()
+        return self.engine.path if self.engine else None
+
+    def choose_engine(self) -> None:
+        start = str(self.engine.path.parent) if self.engine else str(Path.home())
+        chosen, _ = QFileDialog.getOpenFileName(
+            self, "选择 ffmpeg.exe", start, "FFmpeg (ffmpeg.exe FFmpeg.EXE);;所有文件 (*.*)"
+        )
+        if not chosen:
+            return
+        info = engine_info(Path(chosen).resolve())
+        if not info.usable:
+            QMessageBox.warning(self, "这个 FFmpeg 不能用", f"{info.path}\n{info.detail}\n\n{ENGINE_REQUIRED_HINT}")
+            return
+        self.settings.setValue("engine_path", str(info.path))
+        self.refresh_engine(str(info.path))
+        self.statusBar().showMessage(f"{info.detail} · {info.path}", 8000)
 
     @staticmethod
     def clamp_pitch(value: int) -> int:
@@ -197,8 +243,10 @@ class MainWindow(QMainWindow):
             QPushButton#danger { color: #C94B5D; border-color: #E8C6CB; }
             QPushButton#danger:hover { background: #FDF0F2; border-color: #DFA1AB; color: #B63C4E; }
             QPushButton#step { font-size: 20px; padding: 5px; border-radius: 7px; }
-            QPushButton#textButton { border: none; background: transparent; color: #6C5CE7; padding: 6px; }
-            QPushButton#textButton:hover { background: #F1EEFC; }
+            QPushButton#engineBadge { color: #4C8A70; background: #EEF7F2; border: none; border-radius: 11px; padding: 6px 11px; font-size: 11px; }
+            QPushButton#engineBadge:hover { background: #E2F0E8; }
+            QPushButton#engineBadge[missing="true"] { color: #B63C4E; background: #FBEDEF; }
+            QPushButton#engineBadge[missing="true"]:hover { background: #F6E2E5; }
             QFrame#dropArea { border: 2px dashed #D8D3F0; border-radius: 11px; background: #FAF9FE; }
             QFrame#dropArea:hover { border-color: #AFA4EF; background: #F7F5FF; }
             QFrame#dropArea[property="dragging"="true"] { border-color: #6C5CE7; background: #EEEAFE; }
@@ -239,6 +287,9 @@ class MainWindow(QMainWindow):
         top_layout.addLayout(names)
         top_layout.addStretch()
         top_layout.addWidget(QLabel("本地处理 · 无需联网", objectName="localBadge"))
+        self.engine_button = QPushButton(objectName="engineBadge")
+        self.engine_button.clicked.connect(self.choose_engine)
+        top_layout.addWidget(self.engine_button)
         root.addWidget(top)
 
         content = QHBoxLayout()
@@ -444,6 +495,11 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, APP_NAME, "正在转换，请停止后再添加文件。")
             return
         files, unsupported = collect_audio_paths(paths)
+        engine = None
+        if files:
+            engine = self.ensure_engine()
+            if engine is None:
+                return
         known = {os.path.normcase(str(item.info.path)) for item in self.items}
         added = 0
         duplicates = 0
@@ -456,7 +512,7 @@ class MainWindow(QMainWindow):
                     duplicates += 1
                     continue
                 try:
-                    info = probe_audio(path)
+                    info = probe_audio(path, engine)
                 except Exception:
                     invalid += 1
                     continue
@@ -592,14 +648,10 @@ class MainWindow(QMainWindow):
                 self.custom_output_radio.setChecked(True)
                 self.browse_output()
                 return
-        try:
-            engine = engine_path()
-            if not engine.is_file():
-                raise FileNotFoundError(engine)
-            settings = ConversionSettings(self.semitones, output_directory, engine)
-        except Exception as exc:
-            QMessageBox.critical(self, "无法启动", f"音频处理引擎不可用：{exc}")
+        engine = self.ensure_engine()
+        if engine is None:
             return
+        settings = ConversionSettings(self.semitones, output_directory, engine)
         for row, item in enumerate(self.items):
             if item.status in {"queued", "cancelled"}:
                 item.status = "queued"
@@ -758,13 +810,22 @@ def self_test() -> int:
     import math
     import tempfile
     import wave
-    from audio_engine import ConversionSettings, probe_audio, run_conversion
+    from audio_engine import ConversionSettings, EngineError, probe_audio, run_conversion
 
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(encoding="utf-8", errors="replace")
         except Exception:
             pass
+
+    # Resolve the engine before any widget can open a modal dialog: a headless self-test
+    # has nobody to click "OK", so a missing FFmpeg must exit fast with its reason.
+    print("SELF_TEST_STAGE: engine", flush=True)
+    try:
+        engine = require_engine().path
+    except EngineError as exc:
+        print(f"SELF_TEST_FAIL: engine\n{exc}", flush=True)
+        return 1
 
     with tempfile.TemporaryDirectory(prefix="yinjie-delivery-") as temporary:
         print("SELF_TEST_STAGE: python", flush=True)
@@ -793,10 +854,10 @@ def self_test() -> int:
             print("SELF_TEST_FAIL: queue", flush=True)
             return 1
         print("SELF_TEST_STAGE: probe", flush=True)
-        info = probe_audio(source)
+        info = probe_audio(source, engine)
         print("SELF_TEST_STAGE: convert", flush=True)
         result = run_conversion(
-            info, ConversionSettings(12, root / "output", engine_path())
+            info, ConversionSettings(12, root / "output", engine)
         )
         if not result.output.is_file() or abs(result.duration - 1.0) > 0.001:
             print("SELF_TEST_FAIL: conversion", flush=True)

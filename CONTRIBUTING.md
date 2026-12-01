@@ -50,7 +50,9 @@ python -X utf8 src\main.py
 ## Dependency updates
 
 FFmpeg, PySide6/Qt and PyInstaller affect licensing and binary compatibility.
-A dependency update should include:
+FFmpeg is a development and runtime dependency only — it is never packaged, so an
+FFmpeg upgrade changes tests and the engine capability check, not the license
+bundle. A dependency update should include:
 
 - updated pins and verified download hash where applicable;
 - the full test suite;
@@ -65,5 +67,5 @@ A dependency update should include:
 - [ ] Install and uninstall tested in a clean directory.
 - [ ] No user audio, local tools or secrets included.
 - [ ] License notices included inside both package formats.
-- [ ] FFmpeg corresponding-source requirement satisfied before binary upload.
+- [ ] No `ffmpeg.exe` anywhere in the packaged tree (GPL corresponding source stays out of scope).
 - [ ] Release checksums and source archive published.
