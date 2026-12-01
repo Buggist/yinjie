@@ -42,9 +42,12 @@ WAV、MP3、FLAC、M4A、AAC、OGG、OPUS、WMA、AIFF / AIF。
 
 打开 [Releases 页面](https://github.com/buggist/yinjie/releases/latest)：
 
-- **安装版** `音阶-1.1.0-安装版.exe`：开始菜单、可选桌面快捷方式、卸载入口。
-- **免安装版** `音阶-1.1.0-免安装版.zip`：解压整个文件夹后运行 `音阶-portable/音阶.exe`。不要只复制 EXE，它需要同目录的 `_internal`。
-- `SHA256SUMS.txt`：三个包的校验值。
+- **安装版** `yinjie-1.1.0-setup.exe`：开始菜单、可选桌面快捷方式、卸载入口。
+- **免安装版** `yinjie-1.1.0-portable.zip`：解压整个文件夹后运行 `音阶-portable/音阶.exe`。不要只复制 EXE，它需要同目录的 `_internal`。
+- `yinjie-1.1.0-source.zip`：与标签一致的源码包；`SHA256SUMS.txt`：三个包的校验值。
+
+附件名用 ASCII 是因为 GitHub 会把 Release 附件名里的非 ASCII 字符直接去掉；包内的程序与
+目录仍然是中文（`音阶.exe`、`音阶-portable`）。
 
 ### 第一步：准备 FFmpeg
 

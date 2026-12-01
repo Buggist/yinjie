@@ -63,10 +63,14 @@ jobs:
 
       - name: Assemble release assets
         run: |
+          # GitHub strips non-ASCII characters from Release asset names, so the uploaded
+          # copies are renamed to ASCII; the Chinese filenames stay inside dist/ and in the zip.
+          Copy-Item "dist\音阶-${env:VERSION}-安装版.exe" "dist\yinjie-${env:VERSION}-setup.exe" -Force
+          Copy-Item "dist\音阶-${env:VERSION}-免安装版.zip" "dist\yinjie-${env:VERSION}-portable.zip" -Force
           git archive --format=zip --output="dist/yinjie-${env:VERSION}-source.zip" HEAD
           $assets = @(
-            "dist\音阶-${env:VERSION}-安装版.exe",
-            "dist\音阶-${env:VERSION}-免安装版.zip",
+            "dist\yinjie-${env:VERSION}-setup.exe",
+            "dist\yinjie-${env:VERSION}-portable.zip",
             "dist\yinjie-${env:VERSION}-source.zip"
           )
           foreach ($asset in $assets) {
@@ -78,22 +82,33 @@ jobs:
 
       - name: Describe the release
         run: |
+          # Single-quoted lines: a double-quoted PowerShell string would eat the Markdown
+          # backticks and turn `ffmpeg into a form feed.
+          $v = $env:VERSION
           @(
-            "## 音阶 $env:VERSION",
-            "",
-            "- **安装版**：`音阶-${env:VERSION}-安装版.exe`（Inno Setup，需要自己准备 FFmpeg）",
-            "- **免安装版**：`音阶-${env:VERSION}-免安装版.zip`，解压后把 `ffmpeg.exe` 放在 `音阶.exe` 同目录即可",
-            "",
-            "### 为什么包里不含 FFmpeg",
-            "",
-            "音阶调用 FFmpeg 的 rubberband 滤镜做变速不变调的升降调。FFmpeg 是 GPLv3，",
-            "随包分发它的可执行文件就要同时提供完整对应源码。为避免这条义务，",
-            "本项目的安装包不再打包 FFmpeg，请自行下载（推荐 gyan.dev 的 essentials/full 构建）。",
-            "",
-            "### 校验",
-            "",
-            "`SHA256SUMS.txt` 内含三个安装包的 SHA-256。",
-            "源码包 `yinjie-${env:VERSION}-source.zip` 与本仓库对应标签的内容一致。"
+            '## 音阶 ' + $v,
+            '',
+            '- **安装版** `yinjie-' + $v + '-setup.exe`：Inno Setup 安装向导，含开始菜单与卸载入口。',
+            '- **免安装版** `yinjie-' + $v + '-portable.zip`：解压后运行 `音阶-portable\音阶.exe`。',
+            '',
+            '两个包都**不含 FFmpeg**，装好后请先准备它：',
+            '',
+            '1. 已经装过 FFmpeg：直接用它，程序也会找 `PATH` 里的 `ffmpeg`。',
+            '2. 最省事：从 <https://www.gyan.dev/ffmpeg/builds/> 下载 `ffmpeg-release-essentials.zip`，',
+            '   解压后把 `bin\ffmpeg.exe` 放到 `音阶.exe` 同一个文件夹。',
+            '3. 放在别处：打开音阶，点右上角「未找到处理引擎 · 点击设置」选中你的 `ffmpeg.exe`。',
+            '',
+            '音阶会确认该 FFmpeg 真的带 `rubberband` 滤镜，不带就拒绝使用并说明原因。',
+            '',
+            '### 为什么包里不含 FFmpeg',
+            '',
+            '音阶靠 FFmpeg 的 rubberband 滤镜做到变速不变调。FFmpeg 是 GPLv3，随包分发它的可执行',
+            '文件就得同时公开完整对应源码。把它留给使用者自己安装，这条义务就不落在本项目身上，',
+            '音阶自身可以保持 MIT，Windows 二进制也能正式挂上 Release。',
+            '',
+            '### 校验',
+            '',
+            '`SHA256SUMS.txt` 列出三个包的 SHA-256。`yinjie-' + $v + '-source.zip` 与本标签的仓库内容一致。'
           ) | Set-Content -Encoding utf8 "dist\RELEASE-NOTES.md"
 
       - name: Publish GitHub Release
@@ -101,15 +116,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "${{ github.event.inputs.tag || github.ref_name }}"
-          $notes = "dist\RELEASE-NOTES.md"
           $assets = @(
-            "dist\音阶-${env:VERSION}-安装版.exe",
-            "dist\音阶-${env:VERSION}-免安装版.zip",
+            "dist\yinjie-${env:VERSION}-setup.exe",
+            "dist\yinjie-${env:VERSION}-portable.zip",
             "dist\yinjie-${env:VERSION}-source.zip",
             "dist\SHA256SUMS.txt"
           )
           gh release view $tag *> $null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --title "音阶 $env:VERSION" --notes-file $notes --target "${{ github.sha }}"
+            gh release create $tag --title "音阶 $env:VERSION" --notes-file "dist\RELEASE-NOTES.md" --target "${{ github.sha }}"
           }
           gh release upload $tag --clobber @assets
